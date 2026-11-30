@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { products } from "../data/products";
+import { getProducts } from "../services/productService";
 import "./Home.css";
 
 const categories = [
@@ -26,6 +27,38 @@ const categories = [
 ];
 
 function Home() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchProducts() {
+      try {
+        const data = await getProducts();
+
+        if (isMounted) {
+          setProducts(data.slice(0, 4));
+        }
+      } catch (error) {
+        if (isMounted) {
+          setError(error.message || "Unable to load featured products.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchProducts();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
     <main className="home-page">
       <section className="home-hero">
@@ -119,26 +152,34 @@ function Home() {
           </Link>
         </div>
 
-        <div className="home-product-grid">
-          {products.slice(0, 4).map((product) => (
-            <Link
-              to={`/product/${product.id}`}
-              className="home-product-card"
-              key={product.id}
-            >
-              <div className="home-product-image">
-                <img src={product.image} alt={product.name} />
-                <span className="home-product-badge">{product.badge}</span>
-              </div>
+        {loading ? (
+          <p>Loading featured products...</p>
+        ) : error ? (
+          <p role="alert">{error}</p>
+        ) : products.length > 0 ? (
+          <div className="home-product-grid">
+            {products.map((product) => (
+              <Link
+                to={`/product/${product.id}`}
+                className="home-product-card"
+                key={product.id}
+              >
+                <div className="home-product-image">
+                  <img src={product.image} alt={product.name} />
+                  <span className="home-product-badge">{product.badge}</span>
+                </div>
 
-              <div className="home-product-info">
-                <span>{product.category}</span>
-                <h3>{product.name}</h3>
-                <strong>₹{product.price.toLocaleString("en-IN")}</strong>
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="home-product-info">
+                  <span>{product.category}</span>
+                  <h3>{product.name}</h3>
+                  <strong>₹{product.price.toLocaleString("en-IN")}</strong>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <p>No featured products available right now.</p>
+        )}
       </section>
 
       <section className="home-promotion">

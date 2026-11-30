@@ -1,16 +1,76 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { products } from "../data/products";
+import { getProductById } from "../services/productService";
 import "./ProductDetails.css";
 
 function ProductDetails() {
   const { id } = useParams();
 
-  const product = products.find((item) => item.id === Number(id));
-
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState("");
 
+  // Fetch selected product from the backend
+  useEffect(() => {
+    let isMounted = true;
+
+    async function fetchProduct() {
+      try {
+        setLoading(true);
+        setError("");
+        setProduct(null);
+        setQuantity(1);
+        setMessage("");
+
+        const data = await getProductById(id);
+
+        if (isMounted) {
+          setProduct(data);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setError(error.message || "Unable to load product.");
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+
+    fetchProduct();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
+
+  // Loading state
+  if (loading) {
+    return (
+      <main className="product-not-found">
+        <span>VIJAYORA</span>
+        <h1>Loading product...</h1>
+        <p>Please wait while we retrieve the product details.</p>
+      </main>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <main className="product-not-found">
+        <span>VIJAYORA</span>
+        <h1>Unable to load product.</h1>
+        <p>{error}</p>
+        <Link to="/shop">Return to Shop ↗</Link>
+      </main>
+    );
+  }
+
+  // Product not found
   if (!product) {
     return (
       <main className="product-not-found">
@@ -25,6 +85,7 @@ function ProductDetails() {
   const images = product.images?.length ? product.images : [product.image];
 
   const stock = product.stock ?? 0;
+
   const discount =
     product.oldPrice > product.price
       ? Math.round(
@@ -32,6 +93,7 @@ function ProductDetails() {
         )
       : 0;
 
+  // Add product to cart
   function handleAddToBag() {
     try {
       const savedCart = JSON.parse(localStorage.getItem("vijayora-cart")) || [];
@@ -41,10 +103,21 @@ function ProductDetails() {
       );
 
       if (existingItem) {
-        existingItem.quantity = Math.min(
-          existingItem.quantity + quantity,
-          stock,
-        );
+        const currentQuantity = Number(existingItem.quantity) || 0;
+
+        if (currentQuantity >= stock) {
+          setMessage("You have already added the maximum available stock.");
+          return;
+        }
+
+        if (currentQuantity + quantity > stock) {
+          setMessage(
+            `Only ${stock - currentQuantity} additional item(s) can be added.`,
+          );
+          return;
+        }
+
+        existingItem.quantity = currentQuantity + quantity;
       } else {
         savedCart.push({
           productId: product.id,
@@ -53,7 +126,9 @@ function ProductDetails() {
       }
 
       localStorage.setItem("vijayora-cart", JSON.stringify(savedCart));
+
       window.dispatchEvent(new Event("vijayora-cart-updated"));
+
       setMessage("Added to your bag successfully.");
     } catch (error) {
       setMessage("Unable to update your bag. Please try again.");
@@ -74,6 +149,7 @@ function ProductDetails() {
         <div className="product-gallery">
           <div className="product-main-image">
             <img src={images[0]} alt={product.name} />
+
             {product.badge && (
               <span className="product-detail-badge">{product.badge}</span>
             )}
@@ -121,6 +197,7 @@ function ProductDetails() {
           {product.features?.length > 0 && (
             <div className="product-features">
               <h2>Product highlights</h2>
+
               <ul>
                 {product.features.map((feature, index) => (
                   <li key={index}>{feature}</li>

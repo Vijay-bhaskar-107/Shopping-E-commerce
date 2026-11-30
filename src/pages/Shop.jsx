@@ -1,19 +1,50 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { products, categories } from "../data/products";
+import { getProducts } from "../services/productService";
 import "./Shop.css";
 
 function Shop() {
   const [searchParams, setSearchParams] = useSearchParams();
 
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const initialCategory = searchParams.get("category") || "All";
 
-  const [selectedCategory, setSelectedCategory] = useState(
-    categories.includes(initialCategory) ? initialCategory : "All",
-  );
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [searchTerm, setSearchTerm] = useState("");
   const [sortOrder, setSortOrder] = useState("featured");
 
+  // Fetch products from the backend
+  useEffect(() => {
+    async function fetchProducts() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const data = await getProducts();
+        setProducts(data);
+      } catch (error) {
+        setError(error.message || "Unable to load products.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    fetchProducts();
+  }, []);
+
+  // Get categories dynamically from the database products
+  const categories = useMemo(() => {
+    const uniqueCategories = [
+      ...new Set(products.map((product) => product.category)),
+    ];
+
+    return ["All", ...uniqueCategories];
+  }, [products]);
+
+  // Handle category selection
   function handleCategoryChange(category) {
     setSelectedCategory(category);
 
@@ -24,6 +55,7 @@ function Shop() {
     }
   }
 
+  // Apply search, category filtering and sorting
   const filteredProducts = useMemo(() => {
     let result = products.filter((product) => {
       const matchesCategory =
@@ -45,7 +77,34 @@ function Shop() {
     }
 
     return result;
-  }, [selectedCategory, searchTerm, sortOrder]);
+  }, [products, selectedCategory, searchTerm, sortOrder]);
+
+  // Loading state
+  if (loading) {
+    return (
+      <main className="shop-page">
+        <div className="shop-empty">
+          <h3>Loading products...</h3>
+          <p>Please wait while we load the Vijayora collection.</p>
+        </div>
+      </main>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <main className="shop-page">
+        <div className="shop-empty">
+          <h3>Unable to load products</h3>
+          <p>{error}</p>
+          <button type="button" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="shop-page">

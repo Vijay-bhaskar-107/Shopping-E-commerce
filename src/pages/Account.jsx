@@ -2,22 +2,55 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import "./Account.css";
 
+function getSavedOrders() {
+  try {
+    const savedOrders = JSON.parse(localStorage.getItem("vijayora-orders"));
+
+    const orders = Array.isArray(savedOrders) ? savedOrders : [];
+
+    // Recover an older order that may only exist in last-order.
+    const lastOrder = JSON.parse(localStorage.getItem("vijayora-last-order"));
+
+    if (
+      lastOrder &&
+      !orders.some((order) => order.orderId === lastOrder.orderId)
+    ) {
+      orders.unshift(lastOrder);
+      localStorage.setItem("vijayora-orders", JSON.stringify(orders));
+    }
+
+    return orders;
+  } catch {
+    return [];
+  }
+}
+
 function Account() {
   const [orders, setOrders] = useState([]);
 
   useEffect(() => {
-    try {
-      const savedOrders =
-        JSON.parse(localStorage.getItem("vijayora-orders")) || [];
-
-      setOrders(Array.isArray(savedOrders) ? savedOrders : []);
-    } catch {
-      setOrders([]);
+    function loadOrders() {
+      setOrders(getSavedOrders());
     }
+
+    loadOrders();
+
+    window.addEventListener("storage", loadOrders);
+    window.addEventListener("vijayora-orders-updated", loadOrders);
+
+    return () => {
+      window.removeEventListener("storage", loadOrders);
+      window.removeEventListener("vijayora-orders-updated", loadOrders);
+    };
   }, []);
 
   const latestOrder = orders[0];
   const customer = latestOrder?.customer;
+
+  const totalOrderValue = orders.reduce(
+    (total, order) => total + Number(order.total || 0),
+    0,
+  );
 
   return (
     <main className="account-page">
@@ -38,22 +71,28 @@ function Account() {
 
             <div>
               <span>WELCOME BACK</span>
-              <h2>{customer.name}</h2>
-              <p>{customer.email}</p>
+              <h2>{customer.name || "Vijayora Customer"}</h2>
+              <p>{customer.email || "Email not available"}</p>
             </div>
           </div>
 
           <div className="account-details">
             <div>
               <span>Mobile number</span>
-              <strong>{customer.phone}</strong>
+              <strong>{customer.phone || "Not available"}</strong>
             </div>
 
             <div>
               <span>Saved delivery address</span>
               <strong>
-                {customer.address}, {customer.city}, {customer.state} -{" "}
-                {customer.pincode}
+                {[
+                  customer.address,
+                  customer.city,
+                  customer.state,
+                  customer.pincode,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || "No address available"}
               </strong>
             </div>
           </div>
@@ -65,12 +104,7 @@ function Account() {
             </div>
 
             <div>
-              <strong>
-                ₹
-                {orders
-                  .reduce((total, order) => total + Number(order.total || 0), 0)
-                  .toLocaleString("en-IN")}
-              </strong>
+              <strong>₹{totalOrderValue.toLocaleString("en-IN")}</strong>
               <span>Total order value</span>
             </div>
           </div>
@@ -90,8 +124,8 @@ function Account() {
           <div className="account-avatar">V</div>
           <h2>Welcome to Vijayora.</h2>
           <p>
-            Your account details will appear here after you place your first
-            order.
+            Your account details and purchase history will appear here after you
+            place your first order.
           </p>
 
           <Link to="/shop" className="account-primary-button">

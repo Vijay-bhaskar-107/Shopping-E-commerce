@@ -9,6 +9,8 @@ import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import Orders from "./pages/Orders";
 import Account from "./pages/Account";
+import Offers from "./pages/Offers";
+import Categories from "./pages/Categories";
 
 import "./App.css";
 
@@ -34,12 +36,9 @@ function App() {
 
           <Route path="/shop" element={<Shop />} />
 
-          <Route
-            path="/categories"
-            element={<ComingSoon title="Categories" />}
-          />
+          <Route path="/categories" element={<Categories />} />
 
-          <Route path="/offers" element={<ComingSoon title="Offers" />} />
+          <Route path="/offers" element={<Offers />} />
 
           <Route path="/account" element={<Account />} />
 
